@@ -1,0 +1,47 @@
+# Kugeldrache help (English), see help_de.txt for the format.
+S To page through this help…
+B Use the scroll bar on the right or the buttons Page Up and Page Down at the bottom of the window. Close or Esc ends the help.
+
+H WHAT IS IT ABOUT?
+T A wizard has walled up the castle gate with enchanted bricks. The little
+T dragon Funki spits fireballs until no brick is left. After every shot the
+T wall sinks by one row. It must not reach the ground!
+
+H CONTROLS
+B Move the mouse: aim. The dots show where the fireballs fly and bounce.
+B Click or space bar: Funki spits all fireballs in a row.
+B Click while they are flying: fast motion.
+B Arrow left and right: aim in steps of one degree.
+B R: call the fireballs back. N: restart the level. P: pause. L or M: level
+C map. T or S: sound on or off.
+T Funki takes the next shot from where the first fireball lands.
+
+H BRICKS AND MORE
+B Brick: the number tells how many hits it can still take. Cracks show that
+C it will break soon.
+B Triangle: deflects the fireballs.
+B Bomb: takes all eight neighbours with it.
+B Little flame: touch it once and Funki has one more fireball from the next
+C shot on.
+B Lightning: every fireball passing through hits all bricks of the row or the
+C column. It goes out after the shot.
+
+H STARS AND LEVELS
+T The fewer shots, the more stars. The bar shows how many stars are still
+T possible. The map has 40 levels. Two levels are always open in advance, so
+T you can skip a tricky one.
+T Score: each brick that breaks in the same shot counts more than the last.
+
+H MENUS AND BUTTONS
+B Game: Restart Level, Pause / Go on, Call Fireballs back, About Kugeldrache
+C and Exit (F3).
+B Options > Sound on / off: the tones from the speaker.
+B Options > Aiming Line on / off: it is harder without the dots.
+B Options > Level Map: back to the overview. The current level ends.
+B Options > Erase Progress: all stars are erased only if you choose it twice
+C in a row.
+T Your progress is stored in GEOWORKS\STATE\KUGELDEN.SAV.
+
+H WINDOW
+T The window can be enlarged. From about 1250 by 800 pixels on the picture is
+T shown at double size.

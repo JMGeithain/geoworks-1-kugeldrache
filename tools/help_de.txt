@@ -1,0 +1,49 @@
+# Kugeldrache Hilfe -> echtes Hilfefenster (tools/gen_helptext.py).
+# Zeilen: "H " Ueberschrift, "T " Text, "B " Aufzaehlung, "C " Fortsetzung
+# einer Aufzaehlung, "S " hervorgehobene Zeile, leere Zeile = Absatzende.
+S Zum Blättern in dieser Hilfe…
+B Die Bildlaufleiste rechts benutzen oder die Knöpfe Seite hoch und Seite runter unten im Fenster. Schließen oder Esc beendet die Hilfe.
+
+H WORUM GEHT ES?
+T Ein Zauberer hat das Burgtor mit verzauberten Steinen zugemauert. Der kleine
+T Drache Funki spuckt Feuerkugeln, bis kein Stein mehr übrig ist. Nach jedem
+T Schuss sinkt die Mauer eine Reihe tiefer. Sie darf nicht unten ankommen!
+
+H BEDIENUNG
+B Maus bewegen: zielen. Die Punkte zeigen, wohin die Kugeln fliegen und wie sie
+C abprallen.
+B Klick oder Leertaste: Funki spuckt alle Kugeln hintereinander.
+B Klick, während die Kugeln fliegen: Zeitraffer.
+B Pfeil links und rechts: auf ein Grad genau zielen.
+B R: Kugeln zurückrufen. N: Level neu beginnen. P: Pause. L: Levelkarte.
+C T: Ton ein oder aus.
+T Wo die erste Kugel landet, da steht Funki beim nächsten Schuss.
+
+H STEINE UND ANDERES
+B Stein: Die Zahl sagt, wie viele Treffer er noch aushält. Risse zeigen, dass
+C er bald zerfällt.
+B Dreieck: lenkt die Kugeln schräg ab.
+B Bombe: reißt alle acht Nachbarn mit.
+B Flämmchen: Einmal berührt, hat Funki ab dem nächsten Schuss eine Kugel mehr.
+B Blitz: Jede Kugel, die hindurchfliegt, trifft alle Steine der Reihe oder der
+C Spalte. Nach dem Schuss erlischt er.
+
+H STERNE UND LEVEL
+T Je weniger Schüsse, desto mehr Sterne. Die Leiste zeigt, wie viele Sterne
+T noch möglich sind. Die Levelkarte hat 40 Level. Zwei Level sind immer im
+T Voraus offen, ein kniffliges lässt sich also überspringen.
+T Punkte: Jeder Stein, der im selben Schuss zerfällt, zählt mehr als der davor.
+
+H MENÜS UND KNÖPFE
+B Spiel: Level neu beginnen, Pause / Weiter, Kugeln zurückrufen, Info über
+C Kugeldrache und Verlassen (F3).
+B Optionen > Ton ein / aus: die Töne aus dem Lautsprecher.
+B Optionen > Ziellinie ein / aus: ohne Punkte wird es schwieriger.
+B Optionen > Levelkarte: zurück zur Übersicht. Das laufende Level endet.
+B Optionen > Spielstand löschen: Erst wenn du es zweimal nacheinander wählst,
+C werden alle Sterne gelöscht.
+T Der Spielstand steht in GEOWORKS\STATE\KUGELDR.SAV.
+
+H FENSTER
+T Das Fenster lässt sich vergrößern. Ab etwa 1250 mal 800 Pixeln wird das
+T Bild doppelt so groß.

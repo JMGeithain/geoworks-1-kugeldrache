@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "name": "kugeldr",
+  "kind": "application",
+  "backend": "ensemble12",
+  "cpu": "8086",
+  "long_name": "Kugeldrache",
+  "token": "KUDR",
+  "sources": [
+    {
+      "language": "nasm",
+      "path": "kugeldr.nasm"
+    }
+  ],
+  "view": {
+    "width": 640,
+    "height": 410
+  },
+  "native_runtime_tested": true
+}

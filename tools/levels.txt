@@ -1,0 +1,335 @@
+# Kugeldrache - Level. Je Level: "= deutscher Name | englischer Name",
+# dann Zeilen zu 12 Feldern (oder 6 Felder: rechts wird gespiegelt).
+#  W Y G C B R  Stein (weiss am leichtesten, rot am haertesten)
+#  b d p q      Dreieck: massiv unten links, unten rechts, oben links, oben rechts
+#  *  Bombe   + Flaemmchen (eine Kugel mehr)   - | Blitz waagerecht/senkrecht
+= Erste Funken | First sparks
+...GGG
+..GYYY
+...GGG
+= Kleines Herz | Little heart
+.RR...
+RRRR.R
+RRRRRR
+.RRRRR
+..RRRR
+...RRR
+....RR
+= Treppe | Stairs
+WW..........
+YYYY........
+GGGGGG......
+CCCCCCCC....
+BBBBBB..+...
+= Pyramide | Pyramid
+.....Y
+....YY
+...YY*
+..YYGG
+.GGGGG
+= Diamant | Diamond
+....dC
+...dCC
+..dCCB
+..qCCB
+...qCC
+....qC
+= Burgtor | Castle gate
+R.RR.R
+RRRRRR
+BBBBBB
+BB....
+BB..+.
+BB....
+= Smiley | Smiley
+..dYYY
+.YYYYY
+YYBYYY
+YYYYYY
+YYRYYY
+.YYRRR
+..qYYY
+= Blitzableiter | Lightning rod
+GG.GG.
+GG.GG-
+GG.GG.
+CC|CC.
+CC.CC.
+CC.CC.
+= Fensterkreuz | Window
+BBBBBB
+B..B..
+B.+B.*
+BBBBBB
+B..B..
+BBBBBB
+= Pilz | Mushroom
+..dRRR
+.dRRWW
+dRRRRR
+RWWRRR
+RRRRRR
+...WWW
+....WW
+...GWW
+= Bombenlager | Bomb store
+CCCCCC
+C*CC*C
+CCCCCC
+BBBBBB
+BB*BB*
+BBBBBB
+= Fisch | Fish
+.....dBb....
+R...dBBBBb..
+RR.dBBBWBBb.
+RRRCCCCCCCCC
+RR.qCCCCCCp.
+R...qCCCCp..
+.....qCp....
+= Schachbrett | Chessboard
+W.B.W.B.W.B.
+.B.W.B.W.B.W
+W.B.W.B.W.B.
+.B.W.B.W.B.W
+W.B.W.B.W.B.
+.B.W.B.W.B.W
+= Tannenbaum | Fir tree
+.....Y
+....dG
+...dGG
+...GRG
+..dGGG
+.dGGYG
+.GRGGG
+.....R
+= Trichter | Funnel
+RRb...
+RRRb..
+.RRRb.
+..RRRb
+...RRR
+....CC
+....+.
+= Katze | Cat
+C....C
+CC.CCC
+CCCCCC
+CCYCCC
+CCCCCR
+.CCWWW
+..CCCC
+= Doppelblitz | Double bolt
+YYYYYY
+Y|YYYY
+GGGGG-
+GGGGGG
+CCCCCC
+C|CCC*
+CCCCCC
+= Krone | Crown
+Y..Y..
+Yb.YY.
+YYbYYY
+YYYYYY
+YRYYBY
+YYYYYY
+RRRRRR
+= Wellen | Waves
+db..db..db..
+BBbdBBbdBBbd
+CCCCCCCCCCCC
+qpCCqpCCqpCC
+..CC..CC..CC
+GG..GG..GG..
+GG.+GG.+GG..
+= Schnecke | Snail
+...dRRb.....
+..dRYYRb..G.
+..RYRRYR.GGG
+..RYRYYR.GWG
+..RYYRRp.GGG
+..qRRRp.GGG.
+GGGGGGGGGGp.
+= Mauerring | Wall ring
+BBBBBB
+BRRRRR
+BR....
+BR.***
+BR....
+BRRRRR
+BBBBBB
+= Schmetterling | Butterfly
+RRb..B
+RYRb.B
+RYYRbB
+qRRRRB
+.dRRRB
+dRYYpB
+RRRp.B
+= Leuchtturm | Lighthouse
+.....Y
+....YY
+....RR
+....WW
+....RR
+...WWW
+...RRR
+BBBBBB
+CBCBCB
+= Zickzack | Zigzag
+RRRRRRRRRb..
+..........+.
+..dGGGGGGGGG
+.+..........
+RRRRRRRRRb..
+..........-.
+..dGGGGGGGGG
+= Eule | Owl
+B....B
+BBBBBB
+BWWBBW
+BWCWBW
+BWWBBY
+BBBBBY
+BYBYBB
+.BBBBB
+= Rakete | Rocket
+.....W
+....dW
+....WW
+....WC
+....WW
+...dWW
+..dRWW
+..RR.R
+....+Y
+= Schatzkammer | Treasure room
+RRRRRR
+R++R..
+R..R.*
+RRRRRR
+YYYYYY
+Y-YY|Y
+YYYYYY
+= Anker | Anchor
+....BB
+....B.
+....BB
+..BBBB
+.....B
+B....B
+BB...B
+.BBBBB
+..qBBB
+= Sanduhr | Hourglass
+RRRRRR
+qRYYYY
+.qRYYY
+..qRRY
+..dRRY
+.dRYYY
+dRYYYY
+RRRRRR
+= Spinne | Spider
+B.B.BB
+.B.BBB
+..BRRB
+BBBBBB
+..BBBB
+.B.BBB
+B.B.BB
+= Regenbogen | Rainbow
+..dRRR
+.dRRRR
+dRRYYY
+RRYYGG
+RYYGGC
+RYGGCC
+RYGCC.
+= Schiff | Ship
+.....W......
+.....WW.....
+.....WWW....
+.....WWWW...
+.....WWWWW..
+.....R......
+qRRRRRRRRRRp
+.qRRYRRYRRp.
+CCCCCCCCCCCC
+= Spiegelsaal | Hall of mirrors
+b.d.b.
+.G.G.G
+p.q.p.
+.C.C.C
+b.d.b.
+.G.G.G
+p.q.p.
+.R.R.R
+= Schild | Shield
+RRRRRR
+RYYYRR
+RYYYRR
+RRRRYY
+RRRRYY
+qRRRYY
+.qRRYY
+..qRYY
+...qRR
+= Labyrinth | Maze
+RRRRRR.RRRRR
+R....R.R....
+R.RR.R.R.RR.
+R.R*.R.R.*R.
+R.RRRR.RRRR.
+R...........
+RRRRRRRRRR.R
+= Kaktus | Cactus
+.....R......
+....GGG.....
+.GG.GGG.....
+.GG.GGG..GG.
+.GGGGGG..GG.
+..GGGGGGGGG.
+....GGGGGG..
+....GGG.....
+..RRRRRRR...
+...RRRRR....
+= Drei Wappen | Three crests
+dRb.dYb.dCb.
+RRRdYYYdCCCb
+R*RRY*YYC*CC
+RRRRYYYYCCCC
+qRpRqYpYqCpC
+.R...Y...C..
+BBBBBBBBBBBB
+= Festung | Fortress
+R.R.R.
+RRRRRR
+RBBRBB
+RB*RB*
+RBBRBB
+RRRRRR
+YYYYYY
+W-WW|W
+= Der alte Drache | The old dragon
+..R.....R...
+..RRR..RRR..
+.RRRRRRRRRR.
+.RYYRRRRYYR.
+.RYBRRRRBYR.
+RRRRRRRRRRRR
+RGGRGGGGRGGR
+.RRRRRRRRRR.
+..RWRWRWWR..
+...RRRRRR...
+= Finale | Finale
+RRRRRR
+RBB*BB
+RBYYYY
+RBY-Y|
+RBYYYY
+RBB*BB
+RRRRRR
+CCCCCC
+GGGGGG

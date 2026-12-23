@@ -1,0 +1,33 @@
+Kugeldrache fuer GeoWorks 1 - Version 1.0
+=========================================
+
+Ein Zauberer hat das Burgtor zugemauert. Der kleine Drache Funki spuckt
+Feuerkugeln auf die verzauberten Steine, bis keiner mehr uebrig ist. Nach
+jedem Schuss sinkt die Mauer eine Reihe tiefer. 40 Level.
+
+Installation
+  GeoWorks beenden, KUGELDR.GEO nach GEOWORKS\WORLD kopieren, GeoWorks
+  starten und im GeoManager "Kugeldrache" doppelklicken.
+
+Bedienung
+  Maus bewegen      zielen
+  Klick, Leertaste  schiessen; waehrend die Kugeln fliegen: Zeitraffer
+  Pfeil links/rechts  genau zielen
+  R                 Kugeln zurueckrufen
+  N                 Level neu beginnen
+  L                 Levelkarte
+  P                 Pause / weiter
+  T                 Ton ein / aus
+  F3                Verlassen
+
+Steine
+  Zahl       so viele Treffer haelt der Stein noch aus
+  Dreieck    lenkt die Kugeln schraeg ab
+  Bombe      reisst alle acht Nachbarn mit
+  Flaemmchen eine Kugel mehr ab dem naechsten Schuss
+  Blitz      jede Kugel darin trifft die ganze Reihe oder Spalte
+
+Je weniger Schuesse, desto mehr Sterne.
+Spielstand: GEOWORKS\STATE\KUGELDR.SAV
+
+Copyright 2026 Johannes Moeller, Apache-Lizenz 2.0.
