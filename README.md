@@ -45,8 +45,8 @@ Start, Karte, Zielen und Schießen mit der Maus, Menüs, Hilfe, Info, Spielstand
 Verlassen; auch mit 3000 Zyklen. Englische Fassung geprüft bei 800x600: Start
 und Spiel mit der Tastatur. Im Emulator-Test: alle 40 Level mit der Lösung des
 Bots, jede Kugel Schritt für Schritt gegen das Rechenmodell, Teilbilder gegen
-vollständiges Neuzeichnen, das doppelt große Bild. Noch nicht in GeoWorks
-geprüft: die 64K-Treiber, der Klang und der Start aus dem GeoManager.
+vollständiges Neuzeichnen, das doppelt große Bild. Auf dem Rechner
+des Autors bestätigt: 64K-Treiber, Klang und Start aus dem GeoManager.
 
 ## Lizenz
 
