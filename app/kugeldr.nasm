@@ -24,11 +24,43 @@
 ; Spiel laeuft also auf jedem Rechner gleich schnell; langsame lassen Bilder aus.
 ;
 ; Geruest (Info-Dialog, Hilfe, Menues, Tick, Zeichnen) aus Wichtelwurf 1.0.
+; Lesefuehrung durch diese Datei:
+;   1. Konstanten: Spielfeld, Spielzustaende, Feldarten und die
+;      Satzformate von Kugel (16 Bytes) und Figur (slot, 32 Bytes).
+;   2. Methoden-Tabellen und Geruest: Oeffnen/Schliessen, Info-Dialog,
+;      Menues, Vis-Objekt (Tasten und Maus aendern nur den Zustand).
+;   3. Tick und Spielablauf: step rechnet 1/36 Sekunde weiter und
+;      ruft je nach mode die passende step_*-Routine auf.
+;   4. Kugelphysik: ball_sub bewegt eine Kugel um einen Teilschritt,
+;      hit/tri_test/slant entscheiden Treffer und Abprall, damage/kill
+;      lassen Steine zerfallen (Bombe als Schlange, nicht rekursiv).
+;   5. Figuren-Behandler h_*: jede Figur bewegt sich in ihrem slot.
+;   6. Ton ueber den PC-Lautsprecher, dann Zeichnen: render vergleicht
+;      alt/neu, compose setzt ein Teilbild im Speicher zusammen,
+;      pack macht daraus eine 4-Bit-Bitmap, blit zeichnet sie einmal.
+;   7. Leiste, Tafel (Levelkarte/Sieg/Niederlage), Spielstand-Datei,
+;      Daten und Variablen. Bilddaten stehen in art.inc, Level in
+;      levels.inc (beide erzeugt, hier nicht kommentiert), die Nummern
+;      der Bilder in artdef.inc und die Levelzahl in levdef.inc.
+; Einheiten, wo nicht anders gesagt: Kugelorte in 1/32 Pixel ab der
+; Spielfeldecke, Figurenorte in 1/16 Pixel, Zeiten in Schritten zu
+; 1/36 Sekunde. Ganzzahlig gerechnet wird ueberall; es gibt kein
+; Gleitkomma und keine Wurzel im Spielablauf.
 %include "ensemble12.inc"
 %include "lang.inc"
 %include "artdef.inc"
 %include "levdef.inc"
 %define PROCESS_CLASS 0x40
+; Feste Landschaftsgroesse SW x SH plus Leiste HUDH darunter: Alle
+; Tabellen, Verstecke und Bildpositionen haengen an diesen Massen,
+; layout skaliert die ganze Landschaft nur einfach oder doppelt.
+; PX0..PY1 ist die Holztafel in der Mitte; gerade Zahlen, damit sie
+; bei doppelter Groesse ohne Rest auf dem Pixelraster liegt.
+; MAXR begrenzt ein Teilbild; der Speicherblock dafuer haelt erst
+; ein Byte je Pixel (O_COMP, leicht zu uebermalen) und dahinter die
+; gepackte 4-Bit-Bitmap (O_BMP, zwei Pixel je Byte, bei doppelter
+; Groesse vierfache Flaeche). TRANSP ist die Farbnummer, die in
+; Bildlaeufen durchsichtig bedeutet und nicht gemalt wird.
 %define FONT_UI  0x0202             ; Berkeley
 %define SW   624                    ; Burghof
 %define SH   364
@@ -44,6 +76,18 @@
 %define TRANSP 13
 
 ; Spielfeld: 12 Spalten zu 32 x 24 Pixel
+; Spielfeld: 12 Spalten zu 32 Punkten, Zeilen zu 24 Punkten, ab
+; FX0/FY0 in der Landschaft. MAXROWS begrenzt die Mauerhoehe, NC
+; ist die Zahl aller Felder und damit die Groesse der Feldtabellen.
+; CWU/CHU sind Feldmass in Kugeleinheiten (1/32 Pixel), FWU die
+; ganze Spielfeldbreite darin. RAD ist der Kugelradius in denselben
+; Einheiten (4 Punkte), LY die Lande- und Starthoehe der Kugeln.
+; DRAGY ist Funkis Standlinie in Landschaftspunkten. NA ist die
+; Zahl der Zielwinkel; 313 Werte zu je einem halben Grad decken
+; den Halbkreis von flach links bis flach rechts ab. Die zugehoerige
+; Geschwindigkeitstabelle atab steht in einer erzeugten Include-Datei.
+; Warum LY und DRAGY genau diese Werte haben, folgt aus der
+; Landschaftsgestaltung und ist im Code nicht weiter belegt.
 %define FX0  120
 %define FY0  12
 %define COLS 12
@@ -57,6 +101,11 @@
 %define DRAGY 306
 %define NA   313                    ; Zielwinkel, je 1/2 Grad
 
+; Spielzustaende (mode): Genau einer gilt immer, und step, Eingaben
+; und Tafel haengen daran. M_TITLE ist die Levelkarte, M_AIM Zielen,
+; M_FLY Kugeln fliegen, M_MOVE Mauer sinkt und Funki laeuft,
+; M_WIN/M_LOST zeigen die Tafel, M_PAUSE friert step ein und merkt
+; sich den vorigen Zustand in oldmode.
 ; Spielzustand
 %define M_TITLE 0                   ; Levelkarte
 %define M_AIM   1
@@ -66,6 +115,12 @@
 %define M_LOST  5
 %define M_PAUSE 6
 
+; Feldarten in ctype: 0 leer, 1 ganzer Stein, 2 bis 5 Dreiecke,
+; 6 Bombe, 7 Flaemmchen (gibt eine Zusatzkugel), 8 Blitz waagerecht,
+; 9 Blitz senkrecht. Nur Arten bis K_BOMB zaehlen als zu zerlegende
+; Steine (left); Flaemmchen und Blitze sind Hilfen, keine Ziele.
+; cfx ist der Effektzaehler eines Feldes: unteres Halbbyte Restzeit
+; des Blinkens, 10h/20h zeigen einen laufenden Blitz an.
 ; Feldarten: 1 Stein, 2-5 Dreieck (massiv unten links, unten rechts, oben links,
 ; oben rechts), 6 Bombe, 7 Flaemmchen, 8 Blitz waagerecht, 9 Blitz senkrecht
 %define K_BOMB 6
@@ -73,6 +128,12 @@
 %define K_ZH   8
 ; cfx: unteres Nibble Restzeit, 0x00 Blinken, 0x10 Blitz -, 0x20 Blitz |
 
+; Kugelsatz (16 Bytes): Ort und Geschwindigkeit in 1/32 Pixel je
+; Teilschritt, Zustand B_ST, Bild B_SPR und das letzte Blitzfeld
+; B_LAST, damit ein Blitz nur einmal je Durchflug zaehlt. B_OX/B_OY
+; merken, wo die Kugel zuletzt gezeichnet wurde (NOX = nirgends);
+; render_all vergleicht damit, statt alles neu zu zeichnen.
+; MAXB begrenzt die Kugeln eines Schusses, NDOTS die Zielpunkte.
 ; Kugel
 %define B_X    0
 %define B_Y    2
@@ -88,6 +149,14 @@
 %define NDOTS  22
 %define NOX    0x8000
 
+; Figurensatz (slot, 32 Bytes): Art, Zustand, Ort und Geschwindigkeit
+; in 1/16 Pixel, Zaehler A_T, Bild, Spiegelung, Farbtabelle und
+; A_CLIP als Hoehe, unter der die Figur unsichtbar ist (Fensterbank
+; von Katze und Gespenst). A_P/A_Q sind freie Werte der jeweiligen
+; Art (Phase, Wartezeit, Hoehe). Die A_O*-Felder merken das zuletzt
+; gezeichnete Aussehen; A_OW null heisst: war nicht zu sehen.
+; Darunter die Figurenarten T_*; handlers am Dateiende ordnet jeder
+; Art ihren Behandler h_* zu, die Reihenfolge muss uebereinstimmen.
 ; Figur (slot)
 %define A_TYPE 0
 %define A_ST   1
@@ -121,6 +190,14 @@
 %define T_LABEL 8
 %define T_STAT  9
 
+; Feste Plaetze in der slot-Tabelle: Die Reihenfolge ist die
+; Malreihenfolge von hinten nach vorn. Sterne, Katze, Gespenst und
+; Fackeln stehen hinter den Steinen, ab S_FG (Funki) davor, dann
+; Effekte, aufsteigende Bilder und das Logo. NS ist die Gesamtzahl;
+; SLOT(n) rechnet die Adresse eines festen Platzes aus.
+; Die Schiebe-Makros SHR4/SAR4/SHL4 ersetzen Schieben um vier Stellen
+; auf dem 8086, der das nur einzeln oder ueber CL kann; sie rechnen
+; zwischen Pixeln und Sechzehntel-Pixeln um.
 %define S_CAT   4
 %define S_GHOST 5
 %define S_BAT   8
@@ -151,6 +228,16 @@
  shl %1,1
 %endmacro
 
+; Prozessdaten und Kennungen des Geruests: V_WIN sagt, ob das
+; Fenster offen ist und gezeichnet werden darf; V_ODS/V_OSI merken
+; das Vis-Objekt der laufenden Nachricht, damit vis_ret/vis_super
+; es unveraendert zurueckgeben koennen. VIS_CLASS/VIS_RES/VIS_CHUNK
+; beschreiben die eigene Vis-Klasse, die postbuild.pl eintraegt;
+; D_DLG ist der Info-Dialog, BG_RES der Hintergrund als Ressource.
+; Diese Werte muessen zum SDK und zu postbuild.pl passen und sind
+; hier nicht frei waehlbar; ihre Herkunft steht in der SDK-Vorlage.
+; VIS_ENTER uebernimmt das Objektsegment als DS, weil die eigenen
+; Variablen im Codesegment liegen und ueber CS angesprochen werden.
 ; Prozessdaten, wie in der SDK-Vorlage / Sokoban
 %define V_WIN     0xAE
 %define V_ODS     0xC0
@@ -188,6 +275,14 @@ G1_METHOD 0x0c03, info_menu
 G1_METHOD 0x0c04, info_ok
 G1_METHOD MSG_TICK, tick
 G1_METHOD 0x0005, meta_detach
+; Methoden-Tabellen: Erst die Prozess-Methoden (Oeffnen, Schliessen,
+; Tick, Info), dann die Vis-Klasse mit ihrer Kennung G1VISCLS und
+; den Methodennummern, zu denen die Einsprungpunkte in gleicher
+; Reihenfolge stehen: Zeichnen, Tasten, Maus, dann die Menuepunkte
+; Ton/Ziellinie/Karte/Loeschen und Neu/Pause/Zurueckholen.
+; Wer hier eine Methode ergaenzt, muss Nummer und Adresse an
+; derselben Stelle beider Listen eintragen, sonst ruft GEOS die
+; falsche Routine auf.
 vis_class_table:
  db 'G1VISCLS'
  dw 13
@@ -491,6 +586,15 @@ info_tab:
  db 'Build: 20261223-KUDR1',0
  db 0
 
+; Menuepunkte aendern nur den Zustand; gezeichnet wird beim
+; naechsten Tick. Darum steht hier kein Zeichnen, sondern nur
+; Schalter, Neustart oder Tafelwechsel, und am Ende vis_ret.
+; m_new und m_map tun vor dem ersten Zeichnen (inited null) nichts,
+; weil es dann noch kein Level und keine Karte gibt. m_dots speichert
+; die Ziellinien-Einstellung gleich mit, damit sie den Neustart
+; ueberlebt. m_clear verlangt zweimaliges Waehlen: Der erste Klick
+; setzt nur die Rueckfrage mit Zeitfenster suret, der zweite loescht
+; alle Sterne, speichert und zeigt die Karte mit Bestaetigung.
 ; ---------------------------------------------------------------- Menues
 ; Sie aendern nur den Zustand; gezeichnet wird beim naechsten Tick.
 m_new:                               ; Level neu beginnen
@@ -565,6 +669,11 @@ toggle_sound:
  call message
  jmp save_game
 
+; Pause nur aus Zielen, Fliegen und Sinken heraus; auf der Karte
+; und auf den Endtafeln gibt es nichts anzuhalten. Der alte Zustand
+; bleibt in oldmode stehen, die Pausetafel liegt ueber dem Spiel
+; (panelon) und full erzwingt ein volles Neuzeichnen danach, weil
+; die Tafel das Spielfeld verdeckt hat.
 toggle_pause:
  mov al,[cs:mode]
  cmp al,M_PAUSE
@@ -586,6 +695,14 @@ toggle_pause:
 .r:
  ret
 
+; Vis-Objekt: vis_draw ist der erste sichtbare Moment. Beim ersten
+; Mal wird das Spiel eingerichtet (init_game); fehlt der Speicher
+; fuer die Teilbilder, zeigt .nomem nur eine graue Flaeche statt zu
+; stuerzen. Danach Fenstergrenzen und layout bestimmen, alles
+; zeichnen und den Tick genau einmal starten (running).
+; vis_exposed/vis_closed melden Sichtbarkeit an V_WIN weiter und
+; reichen die Nachricht an die Oberklasse; vis_ret gibt das Objekt
+; unveraendert zurueck, vis_super ruft die Oberklasse damit auf.
 ; ---------------------------------------------------------------- Vis-Objekt
 vis_draw:
  VIS_ENTER
@@ -648,6 +765,15 @@ vis_super:
  retf
 
 ; Tasten: DL Bit 0 = losgelassen, Bit 7 = Umschalttaste
+; Tastatur: Losgelassenes und Umschalttaste werden verworfen, damit
+; ein Tastendruck nur einmal zaehlt. Pfeile drehen den Zielwinkel um
+; je ein Grad (zwei Schritte zu einem halben Grad) und schalten das
+; Zielen auf Tastatur um (mson null), damit die Maus es nicht gleich
+; wieder ueberschreibt. Leertaste/Eingabe schiesst beim Zielen und
+; bedeutet sonst Weiter (go_on). Buchstaben: N neu, R zurueckholen,
+; P Pause, T Ton, L Karte; englisch zusaetzlich S und M.
+; Behandelte Tasten werden mit 8000h als erledigt gemeldet, alle
+; anderen gehen an die Oberklasse weiter (.pass).
 vis_kbd_char:
  VIS_ENTER
  cmp byte [cs:inited],0
@@ -737,6 +863,13 @@ vis_kbd_char:
  jmp vis_ret
 
 ; Klick, Leertaste oder Eingabe, wenn gerade nicht gezielt wird
+; Weiter-Klick oder -Taste ausserhalb des Zielens: Pause aufheben,
+; im Flug Zeitraffer einschalten (aber erst nach kurzer Zeit, damit
+; der Schuss-Klick als Doppelklick ihn nicht gleich ausloest), auf
+; der Karte das gewaehlte Level starten und auf den Endtafeln erst
+; nach overts Wartezeit weitergehen, damit man das Ergebnis sieht
+; und nicht aus Versehen wegklickt. Nach dem letzten Level geht es
+; zurueck zur Karte statt zu einem Level, das es nicht gibt.
 go_on:
  mov al,[cs:mode]
  cmp al,M_PAUSE
@@ -800,6 +933,10 @@ to_board:
  ret
 
 ; Linke Maustaste
+; Linke Maustaste: Auf der Karte ein Level waehlen (map_hit rechnet
+; den Klick in ein Level um, unlocked prueft die Freischaltung,
+; sonst Rueckmeldung und Ton), beim Zielen erst auf den Klickpunkt
+; zielen und sofort schiessen, sonst Weiter wie bei der Taste.
 vis_start_select:
  VIS_ENTER
  call to_board
@@ -853,6 +990,16 @@ vis_ptr:
  jmp vis_super
 
 ; AX, BX = Ziel im Burghof -> aim (Winkel 0 = links flach .. NA-1 = rechts flach)
+; Zielwinkel zum Zeigerpunkt finden, ohne Winkelrechnung: Die
+; Tabelle atab enthaelt je Winkel die Geschwindigkeit; gesucht ist
+; der Winkel, dessen Richtung am besten zum Zielvektor passt.
+; Das Kreuzprodukt vx*dy - vy*dx sagt fuer den mittleren Winkel,
+; ob das Ziel links oder rechts davon liegt; so halbiert die Suche
+; den Bereich SI..DI, bis ein Winkel uebrig ist (binaere Suche).
+; dy wird auf mindestens -4 begrenzt, damit man nicht nach unten
+; zielen kann. Nur bei geaendertem Winkel wird die Ziellinie neu
+; gerechnet (aimdirty), sonst bliebe sie bei jeder Mausbewegung
+; unnoetig neu zu berechnen.
 aim_at:
  sub ax,FX0
  mov cx,[cs:lx]
@@ -912,6 +1059,17 @@ message:
  or byte [cs:huddirty],8
  ret
 
+; Tick: post_tick schickt die eigene Tick-Nachricht in die Warteschlange
+; des Prozesses; tick selbst rechnet aus dem BIOS-Zaehler (18,2 Hz),
+; wie viele Schritte zu 1/36 Sekunde seit dem letzten Mal faellig
+; sind (credit). Rueckstand wird begrenzt aufgeholt (hoechstens acht
+; Schritte Guthaben, mehrere Schritte je Bild), damit ein langsamer
+; Rechner Bilder auslaesst statt in einer Aufholspirale zu haengen.
+; Gezeichnet wird einmal nach den Schritten: voll bei full, sonst
+; nur Geaendertes ueber render_all plus Leiste. TimerSleep wartet
+; etwa bis zum naechsten Schritt; bei Guthaben kuerzer, damit der
+; zweite Schritt in der Mitte der BIOS-Zaehlung liegt.
+; Ist das Fenster weg, haelt der Tick an und der Ton schweigt.
 ; ---------------------------------------------------------------- Tick
 post_tick:
  KCALL 149                       ; GeodeGetProcessHandle -> BX
@@ -994,6 +1152,15 @@ tick:
  call post_tick
  retf
 
+; Spielablauf: init_game holt den Teilbild-Speicherblock und sperrt
+; die Hintergrund-Ressource fuer die ganze Laufzeit, nimmt den
+; BIOS-Zaehler als Zufallsstart, laedt den Spielstand und setzt die
+; festen Figuren aus statics in ihre slots (Orte von Pixeln in
+; Sechzehntel umgerechnet). Kugeln gelten als nirgends gezeichnet
+; (B_OX = NOX). Gestartet wird auf der Karte beim ersten Level
+; ohne Sterne, damit man dort weitermacht, wo man aufgehoert hat.
+; Schlaegt der Speicher fehl, bleibt inited null und vis_draw
+; zeigt die graue Flaeche; kein Teilzustand wird benutzt.
 ; ---------------------------------------------------------------- Spielablauf
 init_game:
  mov ax,BLKSIZE
@@ -1090,6 +1257,10 @@ show_title:
 
 ; AX = Level -> CF = 0: spielbar. Offen ist ein Level, wenn es selbst oder
 ; eines der beiden davor geschafft ist.
+; Freischaltung: Ein Level ist offen, wenn es selbst oder eines der
+; beiden davor schon Sterne hat. So kommt man an einer schweren
+; Stelle vorbei, ohne dass die ganze Karte offen liegt. CF meldet
+; verschlossen fuer Karte und Klickauswahl gleichermassen.
 unlocked:
  mov bx,ax
  or bx,bx
@@ -1110,6 +1281,16 @@ unlocked:
  ret
 
 ; Level [level] laden (Format: tools/make_levels.py)
+; Level laden: Kopf aus levels.inc (Zeilen, Kugelzahl, Sternziele,
+; Zahl der Legenden-Eintraege), dann Legende (Art, Farbe, Haerte je
+; Bildnummer) und Bild. shift senkt kurze Mauern, damit hohe Bilder
+; oben nicht aus dem Feld ragen. Jedes Feld bekommt Art, Farbe und
+; Haerte in die Tabellen ctype/ccol/chp; cmax merkt die Anfangs-
+; haerte fuer die Risse. left zaehlt nur die zu zerlegenden Steine
+; (Art bis Bombe). Dahinter steht der Levelname fuer die Leiste.
+; Danach Spielwerte zuruecksetzen, Effekte und Logo loeschen,
+; Zielen in der Mitte und Startton. Der genaue Levelaufbau steht
+; in tools/make_levels.py; hier wird er nur gelesen, nicht geprueft.
 start_level:
  mov bx,[cs:level]
  shl bx,1
@@ -1206,6 +1387,11 @@ start_level:
  mov si,snd_start
  jmp play_sound
 
+; Schuss ausloesen: Geschwindigkeit des Zielwinkels aus atab holen,
+; alle Kugeln als noch abzufeuern merken und in den Flugzustand
+; wechseln. Abgefeuert wird dann getaktet in step_fly, nicht alle
+; auf einmal. turn zaehlt den Schuss fuer Sterne und Leiste,
+; newx bleibt ungesetzt, bis die erste Kugel landet.
 shoot:
  cmp byte [cs:mode],M_AIM
  jne .r
@@ -1234,6 +1420,10 @@ shoot:
  ret
 
 ; alle Kugeln fallen sofort herunter
+; Zurueckholen: Noch nicht abgefeuerte Kugeln streichen und alle
+; fliegenden in den Fallzustand setzen; sie fallen gerade herunter
+; und landen, statt weiter abzufliegen. So endet ein Schuss schnell,
+; wenn nichts mehr zu treffen ist.
 recall:
  cmp byte [cs:mode],M_FLY
  jne .r
@@ -1251,6 +1441,11 @@ recall:
  ret
 
 ; 1/36 Sekunde
+; Ein Schritt zu 1/36 Sekunde: erst alle Figuren ueber ihre
+; Behandler bewegen (A_T zaehlt fuer jeden mit), dann die
+; Zeitzaehler fuer Rueckfrage und Meldung, die Feld-Effekte und
+; schliesslich die Zustandsroutine. In Pause geschieht nichts,
+; auch die Figuren stehen still; nur der Tick zeichnet die Tafel.
 step:
  cmp byte [cs:mode],M_PAUSE
  jne .go
@@ -1301,6 +1496,11 @@ step:
  ret
 
 ; Zeitzaehler der Felder; Flaemmchen, Blitze und Zuendschnuere flackern
+; Feld-Effekte weiterzaehlen: Blinkende Steine und laufende Blitze
+; werden als geaendert markiert (cdirty), damit render_all nur
+; diese Felder neu zeichnet. Flaemmchen, Blitze und Bomben-
+; Zuendschnuere wechseln ihr Bild im Takt der Uhr; dafuer genuegt
+; es, sie alle acht Schritte als geaendert zu markieren.
 step_cells:
  xor di,di
  mov dl,[cs:clk]
@@ -1335,6 +1535,8 @@ step_cells:
 .r:
  ret
 
+; Zielen: Nur wenn sich der Winkel geaendert hat, die Ziellinie
+; neu rechnen. Sonst steht alles still und es wird nichts gezeichnet.
 step_aim:
  cmp byte [cs:aimdirty],0
  je .r
@@ -1343,6 +1545,17 @@ step_aim:
 .r:
  ret
 
+; Flug: Kugeln im Abstand von zwei Schritten abfeuern, bis alle
+; draussen sind. Jede fliegende oder fallende Kugel macht drei
+; Teilschritte je Schritt, im Zeitraffer oder nach langer Flugzeit
+; sechs; so bleibt die Physik je Teilschritt gleich, nur die Zeit
+; laeuft schneller. Nach 25 Sekunden werden die Kugeln zurueckgeholt,
+; damit eine ewig abprallende Kugel den Schuss nicht blockiert.
+; Landet eine Kugel, zaehlt sie nicht mehr als fliegend; die erste
+; gelandete bleibt als Zielpunkt liegen (Zustand 5), dorthin laeuft
+; Funki spaeter. Sind alle Steine weg, geht es sofort zum Sieg,
+; auch mitten im Teilschritt; ist keine Kugel mehr unterwegs und
+; keine mehr abzufeuern, endet der Zug mit end_turn.
 step_fly:
  mov ax,[cs:tofire]
  or ax,ax
@@ -1482,6 +1695,15 @@ step_win:
  ret
 
 ; Alle Kugeln sind zurueck: Mauer eine Zeile tiefer
+; Zugende: Funkis neue Stelle ist der Landeplatz der ersten Kugel,
+; aber mindestens eine Spalte vom Rand weg, damit er nicht halb
+; aus dem Feld steht. Zusatzkugeln aus Flaemmchen kommen zur
+; Kugelzahl dazu, gedeckelt bei MAXB. Die Mauer sinkt eine Zeile
+; (shift); benutzte Blitze erlischen dabei. Dann wird geprueft,
+; ob ein Stein die Warn- oder die Bodenlinie erreicht hat: Warnung
+; in der vorletzten Reihe, verloren unter der letzten. Hilfsfelder
+; unter der Linie verschwinden einfach. yoff startet die Sink-
+; bewegung bei -24 Punkten, fielddirty laesst das Feld neu zeichnen.
 end_turn:
  mov ax,[cs:newx]
  or ax,ax
@@ -1555,6 +1777,12 @@ end_turn:
  jmp play_sound
 
 ; Funki laeuft zur neuen Stelle, die Mauer sinkt
+; Sinken und Laufen laufen gleichzeitig: Die Mauer gleitet in
+; Vier-Punkt-Schritten an ihren Platz, Funki laeuft mit sechs
+; Punkten je Schritt zur neuen Stelle und spiegelt sich je nach
+; Richtung. Erst wenn beides fertig ist, geht es weiter: verloren
+; zur Tafel, sonst zum Zielen, bei Maussteuerung gleich wieder auf
+; den gemerkten Zeigerstand gerichtet. Gefahr meldet die Leiste.
 step_move:
  cmp word [cs:yoff],0
  je .walk
@@ -1612,6 +1840,19 @@ step_move:
  mov si,snd_lost
  jmp play_sound
 
+; Kugelphysik: Ein Teilschritt bewegt die Kugel erst waagerecht,
+; dann senkrecht, jeweils mit Trefferpruefung an der neuen Stelle.
+; Getrennte Achsen machen den Abprall einfach: An einer Kante wird
+; nur die Geschwindigkeit dieser Achse umgekehrt, an einer Schraege
+; spiegelt slant den ganzen Vektor. Waende kehren ebenfalls nur
+; die betroffene Achse um. Fallende Kugeln (Zustand 3) gehen gerade
+; herunter. Gelandet ist eine Kugel, wenn sie abwaerts die Lande-
+; hoehe erreicht; aufwaerts darf sie dort sein, ohne zu landen.
+; Danach die Hilfsfelder unter der Kugelmitte: Flaemmchen gibt eine
+; Zusatzkugel und verschwindet, Blitz loest seine Zeile oder Spalte
+; aus und wird als benutzt markiert. Bei der Geisterkugel der
+; Ziellinie (ghost) geschieht davon nichts und kein Stein nimmt
+; Schaden; sie zeigt nur den Weg.
 ; ---------------------------------------------------------------- Kugelphysik
 ; BX = Kugel, ein Teilschritt. CF = 1: gelandet. Wie sub() in tools/model.c.
 ball_sub:
@@ -1742,6 +1983,16 @@ ball_sub:
 
 ; Prueft die Kugel bei hnx, hny. hres: 0 frei, 1 Kante, 2 Schraege (hsx, hsy),
 ; 3 Schraege, von der sie sich schon entfernt. Erhaelt BX.
+; Trefferpruefung an der Zielstelle hnx/hny: Die Kugel ueberdeckt
+; wegen ihres Radius bis zu vier Felder; alle werden angesehen.
+; Ergebnis in hres: 0 frei, 1 Kante, 2 Schraege, 3 Schraege, von
+; der sich die Kugel schon entfernt (dann kein Abprall, sonst
+; wuerde sie an der Schraege kleben). Ganze Steine und Bomben sind
+; immer Kante, Dreiecke entscheidet tri_test. Schaden nimmt jeder
+; getroffene Stein sofort, auch wenn der Abprall von einem anderen
+; Feld kommt; bei der Geisterkugel unterbleibt der Schaden.
+; Eine Kante schlaegt eine Schraege, wenn beide getroffen werden,
+; damit die Kugel nicht durch eine Ecke in den Stein laeuft.
 hit:
  mov byte [cs:hres],0
  mov cl,10
@@ -1827,6 +2078,15 @@ hit:
 
 ; Dreieck SI (Art AL) gegen die Kugel. Die Schraege steht im Verhaeltnis 3:4:5,
 ; der Abstand (mal 5) ist also 3*sx*dx + 4*sy*dy. Erhaelt BX, SI.
+; Dreieck gegen Kugel: Die Schraege hat das Verhaeltnis 3:4:5, ihr
+; Abstand von der Feldmitte laesst sich darum ganzzahlig als
+; 3*sx*dx + 4*sy*dy rechnen und mit dem fuenffachen Radius
+; vergleichen, ohne Wurzel. Ist die neue Stelle jenseits der
+; Schraege, war die alte aber schon dahinter, gilt das als Kante
+; statt als Schraege, damit die Kugel nicht im Stein umkehrt.
+; Sonst entscheidet das Vorzeichen von slant_dot, ob die Kugel auf
+; die Schraege zufliegt (Abprall) oder sich schon entfernt.
+; trisx/trisy geben je Dreieckart die Richtung der Aussennormale.
 tri_test:
  xor ah,ah
  mov di,ax
@@ -1889,6 +2149,12 @@ tri_test:
  ret
 
 ; AX = 3*hsx*vx + 4*hsy*vy der Kugel BX
+; slant_dot misst, wie stark die Geschwindigkeit in die Schraege
+; zeigt (3/4/5-Gewichtung wie bei tri_test). slant spiegelt den
+; Vektor an der Schraege: Anteil herausrechnen (6*d/25 und 8*d/25
+; sind die verdoppelten Normalenanteile) und abziehen. Die senk-
+; rechte Geschwindigkeit wird nie ganz null, damit die Kugel nicht
+; endlos waagerecht weiterfliegt; mindestens 8 Einheiten bleiben.
 slant_dot:
  mov ax,[cs:bx+B_VX]
  imul word [cs:hsx]
@@ -1951,6 +2217,15 @@ damage:
  ret
 
 ; Feld SI zerfaellt; eine Bombe reisst ihre acht Nachbarn mit
+; Stein zerfaellt: Als Schlange statt Rekursion, weil eine Bombe
+; ihre acht Nachbarn mitreisst und diese wieder Bomben sein koennen;
+; so bleibt der Stapel klein und jeder Stein zerfaellt genau einmal.
+; Nachbarn werden mit Haerte null in die Schlange gestellt, das ist
+; zugleich die Markierung steht schon in der Schlange. Punkte gibt
+; es je Stein mal Serienlaenge (combo, gedeckelt), der Ton steigt
+; mit der Serie ueber die pitch-Tabelle. left zaehlt herunter;
+; bei null ist das Level geschafft, geprueft wird das in step_fly.
+; kill_effect zeigt Splitter in der Steinfarbe oder die Explosion.
 kill:
  push bx
  push si
@@ -2147,6 +2422,13 @@ bolt_col:
  ret
 
 ; Ziellinie: eine Geisterkugel fliegt voraus, alle 5 Teilschritte ein Punkt
+; Ziellinie: Eine Geisterkugel fliegt mit derselben Physik voraus;
+; alle fuenf Teilschritte bleibt ein Zielpunkt stehen, die ersten
+; groesser, die spaeteren kleiner. Weil ball_sub mit ghost keinen
+; Schaden macht und keine Hilfen ausloest, zeigt die Linie den Weg
+; des ersten Schusses, ohne das Spiel zu veraendern. Die Punkte
+; stehen in den Kugelplaetzen mit Zustand 4 und werden wie Kugeln
+; gezeichnet; clear_balls raeumt sie vor dem Schuss wieder weg.
 make_dots:
  call clear_balls
  cmp byte [cs:dotson],0
@@ -2195,6 +2477,18 @@ make_dots:
  mov byte [cs:ghost],0
  ret
 
+; Figuren-Hilfen: slot_ptr rechnet Nummer in Adresse um (32 Bytes
+; je Figur). clear_slot macht einen Platz frei, laesst aber die
+; A_O*-Merker stehen, damit render die alte Stelle noch wegzeichnen
+; kann. free_slot sucht im angegebenen Bereich einen freien Platz
+; und meldet mit CF, wenn keiner da ist; Effekte fallen dann einfach
+; aus, statt eine andere Figur zu verdraengen.
+; random ist ein einfacher linearer Zufall (25173/13849 sind die
+; ueblichen Konstanten solcher Generatoren; ihre genaue Herkunft
+; ist hier nicht belegt) mit Startwert aus dem BIOS-Zaehler.
+; rnd_ax macht daraus einen Wert unter einer Grenze. gone laesst
+; eine Figur verschwinden; h_stat ist der Behandler fuer Figuren,
+; die sich nicht bewegen (Logo).
 ; ---- Hilfen fuer Figuren
 ; AL = Nummer -> BX
 slot_ptr:
@@ -2264,6 +2558,11 @@ h_stat:
  ret
 
 ; Effekt: AX, CX = Ort (Pixel), DL = erstes Bild, DH = Zahl. -> BX, CF
+; Effekt anlegen: freier Platz im Effektbereich, Ort von Pixeln in
+; Sechzehntel umrechnen, erstes Bild und Bildzahl merken. h_eff
+; zeigt je Bild drei Schritte und laesst die Figur danach gehen.
+; label ist das aufsteigende Bild am Feld (etwa +1 Kugel); es
+; steigt in h_label langsam und verschwindet nach 32 Schritten.
 effect:
  push ax
  push cx
@@ -2376,6 +2675,12 @@ h_cat:
  ret
 
 ; Gespenst: taucht hinter der Fensterbank auf und wieder ab. A_Q = Hoehe 0..38
+; Gespenst: Taucht hinter der Fensterbank auf und wieder ab;
+; A_Q ist die Hoehe ueber der Bank. Beim Sieg und bei Niederlage
+; bleibt es oben und schaut zu. Kurz zeigt es das Buh-Gesicht.
+; Die Zeitrechnung mit Versatz 300 macht seinen Rhythmus unab-
+; haengig von den anderen Figuren; die genauen Schwellen sind
+; von Hand gewaehlte Spielwerte ohne weitere Belegung.
 h_ghost:
  mov cx,[cs:clk]
  add cx,300
@@ -2466,6 +2771,15 @@ h_bat:
  ret
 
 ; Funki: AL = Bild, AH = gespiegelt
+; Funki: Bild und Spiegelung je nach Zustand. Zielen und Fliegen:
+; schaut in Zielrichtung, Maul auf, solange noch Kugeln abzufeuern
+; sind, sonst Blinzeln. Laufen: zwei Schrittbilder, gespiegelt je
+; nach Richtung. Titel und Sieg: Huepfen, Niederlage: traurig.
+; Sein Ort folgt lx, der Schussposition; die Umrechnung von
+; Zweiunddreissigstel in Sechzehntel und der Versatz FX0-32 setzen
+; die Schnauze an die Spielfeldkante, von der die Kugeln starten.
+; Die Winkelgrenzen 104/208 trennen Aufwaerts- und Seitenblick;
+; es sind von Hand gewaehlte Bildwechsel ohne weitere Belegung.
 h_drag:
  mov cx,[cs:clk]
  xor ah,ah
@@ -2540,6 +2854,13 @@ h_drag:
  mov [cs:bx+A_X],ax
  ret
 
+; Ton ueber den PC-Lautsprecher (Zeitgeber 2): Eine Folge aus
+; Teiler und Dauer in Schritten, Null am Ende. play_sound startet
+; eine Folge und verdraengt die laufende, play_soft nur, wenn gerade
+; nichts klingt (Trefferton). sound_step zaehlt die Dauer im Tick
+; herunter und schaltet den naechsten Ton an die Ports 43h/42h/61h;
+; sound_off stellt den Lautsprecher ab. Ist der Ton aus, startet
+; gar nichts. Die Folgen selbst stehen bei den Daten (TON-Makro).
 ; ---------------------------------------------------------------- Ton
 ; wie play_sound, aber nur, wenn gerade nichts anderes klingt
 play_soft:
@@ -2597,6 +2918,15 @@ sound_off:
 .r:
  ret
 
+; Zeichnen: Ausserhalb einer Draw-Nachricht braucht das Programm
+; einen eigenen GState; begin_direct holt ihn ueber die Vis-
+; Nachricht, gs_begin prueft vorher Fenster und layout und merkt
+; das Objekt, gs_end gibt den GState frei und stellt es wieder her.
+; Ohne Fenster meldet gs_begin CF und der Tick zeichnet nichts.
+; win_bounds stellt den Ursprung auf 0,0 und merkt die Fenster-
+; groesse; layout waehlt einfach oder doppelt gross und zentriert
+; die Landschaft, bei zu niedrigem Fenster wird der Himmel oben
+; abgeschnitten statt die Leiste zu verlieren.
 ; ---------------------------------------------------------------- Zeichnen
 ; GState ausserhalb von MSG_VIS_DRAW; CF = 1: kein Fenster
 begin_direct:
@@ -2835,6 +3165,14 @@ remember:
  ret
 
 ; Alles, was sich geaendert hat, neu zeichnen
+; Nur Geaendertes zeichnen: Sinkt die Mauer, wird das ganze
+; Spielfeld neu zusammengesetzt; sonst nur die als geaendert
+; markierten Felder. Dann die Figuren ueber render und die Kugeln:
+; Alte und neue Stelle werden in ein Rechteck gefasst, wenn sie nah
+; beieinander liegen, sonst einzeln gezeichnet. NOX heisst: Die
+; Kugel war oder ist unsichtbar, dann genuegt eine Stelle.
+; Jedes Rechteck wird im Speicher neu zusammengesetzt (compose),
+; darum flackert nichts und nichts hinterlaesst Spuren.
 render_all:
  cmp byte [cs:fielddirty],0
  je .cells
@@ -2956,6 +3294,12 @@ render_all:
  jmp draw_rect
 
 ; BX = Kugel -> AX, DX = linke obere Ecke (Pixel), AX = NOX: unsichtbar
+; Kugelort in Pixeln und Bildwahl: Fliegende Kugeln wechseln ihr
+; Bild nach dem Ort, nicht nach der Zeit; gleiche Stelle ergibt
+; gleiches Bild, sonst wuerde render sie staendig neu zeichnen.
+; Geladene und freie Kugeln sind unsichtbar (NOX), Zielpunkte
+; behalten ihr Punktbild. Der Versatz -5 zentriert das 10-Punkte-
+; Bild auf dem Kugelmittelpunkt.
 ball_pos:
  mov al,[cs:bx+B_ST]
  or al,al
@@ -2986,6 +3330,15 @@ ball_pos:
  ret
 
 ; Alle Figuren, die sich geaendert haben, neu zeichnen
+; Figuren vergleichen: Unveraenderte werden uebersprungen. Neue
+; werden an ihrer Stelle gezeichnet, verschwundene an der alten
+; weggezeichnet, bewegte in einem gemeinsamen Rechteck aus alter
+; und neuer Stelle oder, wenn weit auseinander, an beiden Stellen
+; einzeln. remember wird vor dem Zeichnen auf den neuen Stand
+; gesetzt, damit der naechste Vergleich stimmt, auch wenn das
+; Zeichnen die Tafel ausspart. Die Schwellen 40/80 begrenzen, wie
+; gross ein gemeinsames Rechteck werden darf; darueber sind zwei
+; kleine Rechtecke weniger Arbeit. Genaue Herkunft nicht belegt.
 render:
  mov bx,slots
 .l:
@@ -3105,6 +3458,13 @@ draw_old:
 
 ; AX, BX, CX, DX = links, oben, rechts, unten (ausschliesslich) in der
 ; Landschaft: zuschneiden, die Tafel aussparen, zeichnen
+; Rechteck zeichnen: erst auf die Landschaft zuschneiden und auf
+; gerade x-Grenzen runden (die 4-Bit-Bitmap packt zwei Punkte je
+; Byte), dann die Tafel aussparen, indem das Rechteck in die Teile
+; darueber, darunter, links und rechts zerlegt wird. So bleibt die
+; Tafel stehen, waehrend dahinter das Spiel weiterlaeuft.
+; tiles zerlegt jeden Teil in Stuecke von hoechstens MAXR mal MAXR,
+; weil der Teilbild-Speicherblock nicht groesser ist.
 draw_rect:
  or ax,ax
  jns .c1
@@ -3217,6 +3577,13 @@ tiles:
  ret
 
 ; Ausschnitt reg_x, reg_y, cw x chh zusammensetzen und zeichnen
+; Teilbild zusammensetzen: Hintergrund auspacken, Figuren hinter
+; den Steinen, dann die Mauerfelder, dann Figuren davor und die
+; Kugeln, alles in O_COMP mit einem Byte je Punkt. pack macht
+; daraus die 4-Bit-Bitmap in O_BMP (bei doppelter Groesse wird
+; jeder Punkt doppelt breit und jede Zeile zweimal geschrieben),
+; blit zeichnet sie mit einem GrDrawBitmap an die Fensterstelle.
+; Diese Reihenfolge ist die Malreihenfolge des ganzen Spiels.
 compose:
  push es
  mov es,[cs:gseg]
@@ -3273,6 +3640,11 @@ to_screen:
  ret
 
 ; Die Felder der Mauer, die den Ausschnitt beruehren
+; Mauerfelder in den Ausschnitt malen: Nur Spalten und Zeilen, die
+; den Ausschnitt beruehren, werden angesehen. Die Zeilenrechnung
+; mit +24 haelt alle Werte positiv, obwohl die Mauer oben aus dem
+; Feld ragen kann. Am Ende malt der Balken oben ueber die Mauer,
+; damit Steine nicht in den Himmel ragen, wenn sie sinken.
 put_cells:
  cmp word [cs:rows],0
  je .r
@@ -3363,6 +3735,15 @@ put_cells:
  ret
 
 ; Feld DI bei px, py
+; Ein Feld malen: leer gar nicht, Flaemmchen und Blitze als zwei
+; wechselnde Bilder, Bombe mit Zuendschnur-Bildwechsel und weisser
+; Zahl, Stein oder Dreieck in seiner Farbe mit Haertezahl.
+; Beim Dreieck sitzt die Zahl in der dicken Ecke, gespiegelt je
+; nach Art. Risse erscheinen ab zwei Dritteln und einem Drittel
+; der Anfangshaerte. Blinkt ein Stein nach einem Treffer, wird er
+; weiss und seine Zahl schwarz, sonst umgekehrt je nach Farbe.
+; Darueber liegt gegebenenfalls der laufende Blitz als Strich.
+; Die Bildnummern stehen in artdef.inc (erzeugt).
 put_cell:
  mov al,[cs:cfx+di]
  mov [cs:pfx],al
@@ -3598,6 +3979,12 @@ put_balls:
  ret
 
 ; Hintergrund in O_COMP auspacken (Format: tools/make_art.py)
+; Hintergrund auspacken: Je Zeile eine Laufliste in bg.bin; jeder
+; Lauf ist Laenge plus Farbpaar fuer gerade und ungerade Punkte.
+; Laeufe vor dem Ausschnitt werden uebersprungen, mit Sprungmarken
+; bei x 208 und 416, damit nicht jede Zeile von vorn gelesen wird.
+; Lange Laeufe haben eine eigene Kennung (D0h). Das genaue Format
+; erzeugt tools/make_art.py; hier wird es nur gelesen.
 put_bg:
  push ds
  mov ds,[cs:bgseg]
@@ -3685,6 +4072,11 @@ put_bg:
  ret
 
 ; Figur BX in O_COMP, auf den Ausschnitt zugeschnitten. ES = Speicherblock
+; Figur in den Ausschnitt malen: Bildlaeufe je Zeile, durchsichtige
+; Laeufe auslassen, Farben ueber die Farbtabelle der Figur umsetzen
+; und bei Spiegelung die Laeufe von rechts nach links setzen.
+; Zeilen und Laufteile ausserhalb des Ausschnitts werden abgeschnitten,
+; statt ueber den Teilbild-Speicher hinauszuschreiben.
 put_slot:
  call slot_rect
  jc .no
@@ -3872,6 +4264,13 @@ icon:
  pop es
  jmp blit
 
+; Kleine GEOS-Hilfen: Farbe setzen, Rechteck fuellen, Kasten in
+; Landschaftskoordinaten, Berkeley 12 (doppelt 24) und Text aus dem
+; Puffer buf. DI (GState) bleibt erhalten, weil die Aufrufer ihn
+; weiterbenutzen. center_at misst die Textbreite mit den Berkeley-
+; Breiten bw12, statt den Kernel zu fragen; bei doppelter Groesse
+; wird die Breite verdoppelt. buf_* baut Texte aus Stuecken und
+; Zahlen zusammen, bevor sie gezeichnet werden.
 ; ---- GEOS-Aufrufe, die DI (GState) erhalten
 set_area:
  push di
@@ -4020,6 +4419,16 @@ buf_new:                          ; leeren und Text SI hinein
  call buf_reset
  jmp buf_z
 
+; Leiste unter der Landschaft: huddirty sagt, welche Teile neu zu
+; zeichnen sind (Punkte, Schuss, Kugeln, Meldung, alles). Hinter
+; der Pausetafel gilt der alte Zustand, damit die Leiste nicht
+; auf Pause umspringt. Beim Zielen zeigt die Leiste den kommenden
+; Schuss und die noch erreichbaren Sterne, im Flug die noch abzu-
+; feuernden Kugeln. Rechts steht die Meldung oder der Levelname,
+; auf der Karte die gesammelten Sterne von allen. Jeder Teil loescht
+; erst seinen Streifen, damit keine alten Ziffern stehen bleiben.
+; Die Koordinaten sind von Hand gesetztes Layout ohne weitere
+; Belegung; sie haengen an SW, SH und HUDH.
 ; ---------------------------------------------------------------- Leiste
 ; huddirty: 1 Punkte, 2 Schuesse, 4 Kugeln, 8 Mitteilung, 0x80 alles
 %define HB 1                      ; dunkelblau
@@ -4223,6 +4632,16 @@ star_row:
  jnz .l
  ret
 
+; Holztafel: Rahmen, Bretter, Naegel, dann je nach Zustand Pause,
+; Levelkarte, Sieg oder Niederlage. Die Karte zeigt 10 mal 4
+; Felder: grau verschlossen mit Schloss, offen mit Nummer,
+; geschafft in Gruen mit kleinen Sternen; der weisse Rahmen zeigt
+; das naechste Level. map_hit rechnet einen Klick in das Level um
+; und meldet Klicks in die Zwischenraeume als daneben.
+; Sieg zeigt Lob, Sterne, Schuesse und Punkte und die Grenze fuer
+; drei Sterne; nach dem letzten Level den Befreiungssatz statt
+; Naechstes Level. Niederlage zeigt Ergebnis und Versuch es noch
+; einmal. LINE12 ist die Kurzform fuer eine zentrierte Zeile.
 ; ---------------------------------------------------------------- Tafel
 %macro LINE12 3                   ; y, Farbe, Text
  mov al,%2
@@ -4552,6 +4971,13 @@ panel_lost:
  LINE12 188,14,t_again
  ret
 
+; Spielstand in STATE: Kennung KD, Ton, Ziellinie und Sterne je
+; Level. Geladen wird nur bei richtiger Kennung; die Werte werden
+; auf ihre gueltigen Bits begrenzt, damit eine fremde oder kaputte
+; Datei keine ungueltigen Zustaende erzeugt. Gespeichert wird bei
+; Sieg, Ton- und Ziellinien-Wechsel und nach dem Loeschen.
+; Fehler beim Oeffnen oder Schreiben werden still uebergangen:
+; Das Spiel laeuft auch ohne Spielstand weiter.
 ; ---------------------------------------------------------------- Datei
 ; STATE\KUGELDR.SAV: 'KD', Ton, Ziellinie, Sterne je Level
 %define SAVELEN 4+NLEV
@@ -4638,6 +5064,17 @@ save_game:
  pop ds
  ret
 
+; Daten: Texte je Sprache (die englische Fassung hat eine eigene
+; Spielstand-Datei, damit sich die Fassungen nicht vermischen),
+; Nagelpositionen der Tafel, Behandler-Tabelle in der Reihenfolge
+; der T_*-Arten, Schraege-Richtungen, Huepf- und Funkeltabellen
+; und die Farbtabellen der Steine. maps/identity setzen die Farben
+; eines Steinbildes auf die jeweilige Steinfarbe um; mapflash ist
+; das Blink-Weiss, digblack/digwhite machen Zahlen einfarbig.
+; statics setzt die festen Figuren, TON die Toene als Teiler des
+; Zeitgebers plus Dauer; pitch ist die steigende Tonleiter der
+; Trefferserie. Danach die erzeugten Bild- und Leveldaten und die
+; Berkeley-Breiten; sie werden hier nur eingebunden.
 ; ---------------------------------------------------------------- Daten
 statedir: db 'STATE',0
 %ifdef LANG_EN
@@ -4817,6 +5254,16 @@ pitch: dw 0
 %include "berkwidth.inc"
 %include "logo.inc"
 
+; Variablen: Alle veraenderlichen Werte stehen hier am Ende und
+; werden nicht als Teil des Programms gespeichert; inited sagt, ob
+; init_game schon lief. Die Byte-Schalter steuern Zeichnen und
+; Ablauf (full, fielddirty, huddirty, aimdirty), die VAR-Worte sind
+; Zaehler, Spielwerte, Physik-Zwischenwerte, Zeichenrechtecke und
+; Puffer. stars und savebuf gehoeren zum Spielstand, buf ist der
+; Textpuffer, tmpslot die Hilfsfigur zum Malen einzelner Bilder,
+; pball die Geisterkugel der Ziellinie und kq die Zerfalls-Schlange.
+; Die Feldtabellen ctype bis cdirty haben je ein Byte pro Feld;
+; balls und slots sind die Satz-Tabellen der Kugeln und Figuren.
 ; ---------------------------------------------------------------- Variablen
 var_start:
 inited:   db 0
